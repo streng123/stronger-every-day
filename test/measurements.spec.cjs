@@ -22,7 +22,7 @@ test('measurement lifecycle and backup',async({page})=>{
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Delete',exact:true}).first().click();expect((await state()).measurements).toHaveLength(2);
  await page.reload();await nav('Progress');expect((await state()).measurements).toHaveLength(2);
  await nav('Settings');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export backup'}).click();const file=await (await download).path();
- const before=await state();await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);await expect.poll(async()=>{const s=await state();return s?{...s,readiness:s.readiness??null}:null}).toEqual({...before,readiness:before.readiness??null});
+ const before=await state();await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);await expect.poll(async()=>{const s=await state();return s?{...s,readiness:s.readiness??null}:null}).toEqual({...before,readiness:before.readiness??null,food:before.food??{days:{},saved:[],waterGoal:8},weekPlans:before.weekPlans??{}});
  await nav('Workouts');await nav('Library');await nav('History');await nav('Progress');expect(errors).toEqual([]);
 });
 
@@ -99,4 +99,31 @@ test('weekly planner persists edits and counts completed days',async({page})=>{
  await expect(page.getByLabel('Workout days per week')).toHaveValue('4');
  await page.evaluate(()=>{data.history.push({date:new Date().toISOString(),status:'Completed',name:'Test',mins:10},{date:new Date().toISOString(),status:'Completed',name:'Test 2',mins:10});save();render()});
  await expect(page.getByText('1 of 4 active days',{exact:true})).toBeVisible();
+});
+
+test('food diary persists and restores with weekly plan',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width:390,height:844});await page.goto(url);
+ const nav=n=>page.locator('#nav').getByRole('button',{name:n,exact:true}).click();
+ const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stronger-test-v1')));
+ await page.getByLabel('Plan Monday').selectOption('2');
+ await nav('Nutrition');
+ await page.locator('#foodText').fill('Eggs and toast');
+ await page.getByRole('button',{name:'Save entry',exact:true}).click();
+ await page.getByRole('button',{name:'Save meal',exact:true}).click();
+ await page.getByRole('button',{name:'+ Glass',exact:true}).click();
+ await page.locator('#foodNotes').fill('Felt energized');
+ await page.getByRole('button',{name:'Save notes',exact:true}).click();
+ await page.reload();await nav('Nutrition');
+ await expect(page.getByText('Eggs and toast',{exact:true})).toBeVisible();
+ await expect(page.locator('#foodNotes')).toHaveValue('Felt energized');
+ await page.getByRole('button',{name:'Log again',exact:true}).click();
+ const before=await state();
+ expect(Object.values(before.food.days)[0].meals).toHaveLength(2);
+ expect(Object.values(before.food.days)[0].water).toBe(1);
+ await nav('Settings');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export backup'}).click();const file=await (await download).path();
+ await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);
+ await expect.poll(async()=> (await state())?.food).toEqual(before.food);
+ expect((await state()).weekPlans).toEqual(before.weekPlans);
+ await nav('Nutrition');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
 });
