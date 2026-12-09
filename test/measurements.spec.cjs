@@ -88,3 +88,15 @@ test('expanded library respects equipment and difficulty',async({page})=>{
  });
  expect(result.valid).toBe(true);expect(result.gym).toBe(4);expect(result.count).toBeGreaterThan(35);
 });
+
+test('weekly planner persists edits and counts completed days',async({page})=>{
+ await page.goto(url);
+ await expect(page.getByRole('heading',{name:'Your week',exact:true})).toBeVisible();
+ await page.getByLabel('Workout days per week').selectOption('4');
+ await page.getByLabel('Plan Monday').selectOption('2');
+ await page.reload();
+ await expect(page.getByLabel('Plan Monday')).toHaveValue('2');
+ await expect(page.getByLabel('Workout days per week')).toHaveValue('4');
+ await page.evaluate(()=>{data.history.push({date:new Date().toISOString(),status:'Completed',name:'Test',mins:10},{date:new Date().toISOString(),status:'Completed',name:'Test 2',mins:10});save();render()});
+ await expect(page.getByText('1 of 4 active days',{exact:true})).toBeVisible();
+});
