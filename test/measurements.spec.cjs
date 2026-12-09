@@ -127,3 +127,20 @@ test('food diary persists and restores with weekly plan',async({page})=>{
  expect((await state()).weekPlans).toEqual(before.weekPlans);
  await nav('Nutrition');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
 });
+
+test('strength progression respects recovery and tracks bodyweight',async({page})=>{
+ await page.goto(url);
+ const result=await page.evaluate(()=>{
+ const day=n=>new Date(Date.now()-n*86400000).toISOString();
+ data.history=[{date:day(5),status:'Completed',effort:'Comfortable',performance:[{name:'Wall push-up',reps:5,weight:0}]},{date:day(3),status:'Completed',effort:'Easy',performance:[{name:'Wall push-up',reps:6,weight:0}]}];
+ mood='good';data.readiness=null;
+ const advice=strengthAdvice('Wall push-up'),html=strengthHTML();
+ mood='sore';const recovery=strengthAdvice('Wall push-up');
+ return {advice,html,recovery,previous:strengthPrevious('Wall push-up')};
+ });
+ expect(result.advice).toContain('one extra rep');
+ expect(result.recovery).toContain('Recovery first');
+ expect(result.html).toContain('All-time best');
+ expect(result.html).toContain('6 reps');
+ expect(result.previous).toContain('Bodyweight / no added weight');
+});
