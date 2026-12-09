@@ -25,3 +25,24 @@ test('measurement lifecycle and backup',async({page})=>{
  const before=await state();page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);await expect.poll(state).toEqual(before);
  await nav('Workouts');await nav('Library');await nav('History');await nav('Progress');expect(errors).toEqual([]);
 });
+
+test('offline coach recommendations and safety',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url);
+ await page.getByRole('button',{name:'Open coach',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Your coach',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Weekly plan',exact:true}).click();
+ await expect(page.locator('#coachAnswer')).toContainText('3 flexible movement days');
+ await page.getByRole('button',{name:'Exercise substitutions',exact:true}).click();
+ await expect(page.locator('#coachAnswer')).toContainText('wall push-ups');
+ await page.locator('#coachInput').fill('I have chest pain');
+ await page.getByRole('button',{name:'Ask coach',exact:true}).click();
+ await expect(page.locator('#coachAnswer')).toContainText('urgent medical care');
+ await page.getByRole('button',{name:'Update readiness',exact:true}).click();
+ await page.getByRole('button',{name:'A little sore',exact:true}).click();
+ await page.getByRole('button',{name:'Open coach',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Today’s recommendation'}).locator('..')).toContainText('Rest is a valid choice');
+ await page.getByRole('button',{name:'Open suggested workout'}).click();
+ await expect(page.getByText('Mobility & recovery',{exact:true}).first()).toBeVisible();
+ expect(errors).toEqual([]);
+});
