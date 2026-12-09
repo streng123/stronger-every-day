@@ -157,3 +157,17 @@ test('milestones count distinct days and comparable strength improvements',async
  await page.locator('#nav').getByRole('button',{name:'Progress',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Milestones',exact:true})).toBeVisible();
 });
+
+test('glute library and training programs produce valid editable circuits',async({page})=>{
+ await page.goto(url);
+ const result=await page.evaluate(()=>{
+ mood='good';data.readiness=null;data.history=[];
+ const recipes=programCatalog.map((p,i)=>programRecipe(i,p.weeks));
+ return {glutes:library.Glutes.length,valid:recipes.every(validRecipe),rounds:recipes[0].rounds,first:programRecipe(0,1).rounds,perSide:recipes[0].overrides['Clamshells']};
+ });
+ expect(result.glutes).toBe(12);expect(result.valid).toBe(true);expect(result.rounds).toBe(2);expect(result.first).toBe(1);expect(result.perSide).toContain('per side');
+ await page.locator('#nav').getByRole('button',{name:'Workouts',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Training programs',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Load workout',exact:true}).first().click();
+ await expect(page.locator('#routineName')).toHaveValue('Gentle glutes · Week 1');
+});
