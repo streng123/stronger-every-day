@@ -14,7 +14,7 @@ test('measurement lifecycle and backup',async({page})=>{
  await nav('Progress');await expect(page.getByRole('heading',{name:'Body measurements',exact:true})).toBeVisible();
  await add(0,173);expect((await state()).measurements[0]).toEqual({date:date(0),weight:173});
  await add(60,180,35);await add(400,185,36);
- await expect(page.getByText('Since first: -12 lb',{exact:false})).toBeVisible();
+ await reveal(page.getByText('Since first: -12 lb',{exact:false}));await expect(page.getByText('Since first: -12 lb',{exact:false})).toBeVisible();
  for(const [label,count] of [['30 days',1],['90 days',2],['1 year',2],['All time',3]]){await page.getByRole('button',{name:label,exact:true}).click();await expect(page.getByText(count+' entries in selected range.',{exact:false})).toBeVisible()}
  await page.locator('select').filter({has:page.locator('option[value="waist"]')}).selectOption('waist');
  await expect(page.getByRole('img',{name:'Measurement trend chart'})).toBeVisible();
@@ -43,9 +43,9 @@ test('offline coach recommendations and safety',async({page})=>{
  await reveal(page.getByRole('button',{name:'Update readiness',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Update readiness',exact:true}).click();
  await page.getByRole('button',{name:'A little sore',exact:true}).click();
  await openPanel(page,'Your personal coach');await page.getByRole('button',{name:'Open coach',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Today’s recommendation'}).locator('..')).toContainText('Rest is a valid choice');
+ await openPanel(page,'Today’s recommendation');await expect(page.getByRole('heading',{name:'Today’s recommendation'}).locator('../..')).toContainText('Rest is a valid choice');
  await reveal(page.getByRole('button',{name:'Open suggested workout',includeHidden:true}));await page.getByRole('button',{name:'Open suggested workout'}).click();
- await expect(page.getByText('Mobility & recovery',{exact:true}).first()).toBeVisible();
+ await reveal(page.getByText('Mobility & recovery',{exact:true}).first());await expect(page.getByText('Mobility & recovery',{exact:true}).first()).toBeVisible();
  expect(errors).toEqual([]);
 });
 
