@@ -144,3 +144,16 @@ test('strength progression respects recovery and tracks bodyweight',async({page}
  expect(result.html).toContain('6 reps');
  expect(result.previous).toContain('Bodyweight / no added weight');
 });
+
+test('milestones count distinct days and comparable strength improvements',async({page})=>{
+ await page.goto(url);
+ const result=await page.evaluate(()=>{
+ const day=n=>new Date(Date.now()-n*86400000).toISOString();
+ const entry=(n,reps,status='Completed')=>({date:day(n),status,mins:10,performance:[{name:'Wall push-up',reps,weight:0}]});
+ data.history=[entry(10,5),entry(10,6),entry(2,7),entry(1,20,'Partial')];
+ return milestoneStats();
+ });
+ expect(result.sessions).toBe(3);expect(result.days).toBe(2);expect(result.improved).toBe(1);
+ await page.locator('#nav').getByRole('button',{name:'Progress',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Milestones',exact:true})).toBeVisible();
+});
