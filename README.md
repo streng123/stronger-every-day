@@ -1,2 +1,4 @@
-Stronger Every Day v0.7.1
-Fixed workout controls and immediate feedback saving. Upload all files to repository root after testing.
+# Stronger Every Day
+Production v0.8 — optional body measurement tracking.
+Development preview: /test/ (separate local storage).
+Automated browser tests: GitHub Actions.
