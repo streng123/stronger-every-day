@@ -2,13 +2,15 @@ const {test,expect}=require('@playwright/test');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const url=pathToFileURL(path.resolve(__dirname,'index.html')).href;
+async function openPanel(page,name){const p=page.locator('details.compact-panel').filter({has:page.locator('summary > h2').getByText(name,{exact:true})}).first();if(await p.count()&&!(await p.evaluate(e=>e.open)))await p.locator(':scope > summary').click();}
+async function reveal(locator){await locator.evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS'&&!p.open)p.querySelector(':scope > summary').click()});}
 test('measurement lifecycle and backup',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);
  const nav=n=>page.locator('#nav').getByRole('button',{name:n,exact:true}).click();
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stronger-test-v1')));
  const date=n=>{let d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
- const add=async(n,w,wa)=>{await page.locator('#bodyDate').fill(date(n));await page.locator('#body_weight').fill(String(w));if(wa)await page.locator('#body_waist').fill(String(wa));await page.getByRole('button',{name:'Save measurement',exact:true}).click()};
+ const add=async(n,w,wa)=>{await reveal(page.locator('#bodyDate'));await page.locator('#bodyDate').fill(date(n));await page.locator('#body_weight').fill(String(w));if(wa)await page.locator('#body_waist').fill(String(wa));await page.getByRole('button',{name:'Save measurement',exact:true}).click()};
  await nav('Progress');await expect(page.getByRole('heading',{name:'Body measurements',exact:true})).toBeVisible();
  await add(0,173);expect((await state()).measurements[0]).toEqual({date:date(0),weight:173});
  await add(60,180,35);await add(400,185,36);
@@ -21,28 +23,28 @@ test('measurement lifecycle and backup',async({page})=>{
  await page.getByRole('button',{name:'Edit',exact:true}).first().click();await page.locator('#body_weight').fill('172');await page.getByRole('button',{name:'Save measurement'}).click();expect((await state()).measurements[0].weight).toBe(172);
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Delete',exact:true}).first().click();expect((await state()).measurements).toHaveLength(2);
  await page.reload();await nav('Progress');expect((await state()).measurements).toHaveLength(2);
- await nav('Settings');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export backup'}).click();const file=await (await download).path();
- const before=await state();await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);await expect.poll(async()=>{const s=await state();return s?{...s,readiness:s.readiness??null}:null}).toEqual({...before,readiness:before.readiness??null,food:before.food??{days:{},saved:[],waterGoal:8},weekPlans:before.weekPlans??{}});
+ await nav('Settings');await openPanel(page,'Your data');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export backup'}).click();const file=await (await download).path();
+ const before=await state();await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');await openPanel(page,'Your data');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);await expect.poll(async()=>{const s=await state();return s?{...s,readiness:s.readiness??null}:null}).toEqual({...before,readiness:before.readiness??null,food:before.food??{days:{},saved:[],waterGoal:8},weekPlans:before.weekPlans??{}});
  await nav('Workouts');await nav('Library');await nav('History');await nav('Progress');expect(errors).toEqual([]);
 });
 
 test('offline coach recommendations and safety',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);
- await page.getByRole('button',{name:'Open coach',exact:true}).click();
+ await openPanel(page,'Your personal coach');await page.getByRole('button',{name:'Open coach',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your coach',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Weekly plan',exact:true}).click();
+ await reveal(page.getByRole('button',{name:'Weekly plan',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Weekly plan',exact:true}).click();
  await expect(page.locator('#coachAnswer')).toContainText('3 flexible movement days');
  await page.getByRole('button',{name:'Exercise substitutions',exact:true}).click();
  await expect(page.locator('#coachAnswer')).toContainText('wall push-ups');
  await page.locator('#coachInput').fill('I have chest pain');
  await page.getByRole('button',{name:'Ask coach',exact:true}).click();
  await expect(page.locator('#coachAnswer')).toContainText('urgent medical care');
- await page.getByRole('button',{name:'Update readiness',exact:true}).click();
+ await reveal(page.getByRole('button',{name:'Update readiness',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Update readiness',exact:true}).click();
  await page.getByRole('button',{name:'A little sore',exact:true}).click();
- await page.getByRole('button',{name:'Open coach',exact:true}).click();
+ await openPanel(page,'Your personal coach');await page.getByRole('button',{name:'Open coach',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Today’s recommendation'}).locator('..')).toContainText('Rest is a valid choice');
- await page.getByRole('button',{name:'Open suggested workout'}).click();
+ await reveal(page.getByRole('button',{name:'Open suggested workout',includeHidden:true}));await page.getByRole('button',{name:'Open suggested workout'}).click();
  await expect(page.getByText('Mobility & recovery',{exact:true}).first()).toBeVisible();
  expect(errors).toEqual([]);
 });
@@ -92,13 +94,13 @@ test('expanded library respects equipment and difficulty',async({page})=>{
 test('weekly planner persists edits and counts completed days',async({page})=>{
  await page.goto(url);
  await expect(page.getByRole('heading',{name:'Your week',exact:true})).toBeVisible();
- await page.getByLabel('Workout days per week').selectOption('4');
- await page.getByLabel('Plan Monday').selectOption('2');
+ await reveal(page.getByLabel('Workout days per week'));await page.getByLabel('Workout days per week').selectOption('4');
+ await reveal(page.getByLabel('Plan Monday'));await page.getByLabel('Plan Monday').selectOption('2');
  await page.reload();
  await expect(page.getByLabel('Plan Monday')).toHaveValue('2');
  await expect(page.getByLabel('Workout days per week')).toHaveValue('4');
  await page.evaluate(()=>{data.history.push({date:new Date().toISOString(),status:'Completed',name:'Test',mins:10},{date:new Date().toISOString(),status:'Completed',name:'Test 2',mins:10});save();render()});
- await expect(page.getByText('1 of 4 active days',{exact:true})).toBeVisible();
+ await openPanel(page,'Your week');await expect(page.getByText('1 of 4 active days',{exact:true})).toBeVisible();
 });
 
 test('food diary persists and restores with weekly plan',async({page})=>{
@@ -106,23 +108,23 @@ test('food diary persists and restores with weekly plan',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto(url);
  const nav=n=>page.locator('#nav').getByRole('button',{name:n,exact:true}).click();
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stronger-test-v1')));
- await page.getByLabel('Plan Monday').selectOption('2');
+ await reveal(page.getByLabel('Plan Monday'));await page.getByLabel('Plan Monday').selectOption('2');
  await nav('Nutrition');
  await page.locator('#foodText').fill('Eggs and toast');
  await page.getByRole('button',{name:'Save entry',exact:true}).click();
- await page.getByRole('button',{name:'Save meal',exact:true}).click();
- await page.getByRole('button',{name:'+ Glass',exact:true}).click();
- await page.locator('#foodNotes').fill('Felt energized');
+ await reveal(page.getByRole('button',{name:'Save meal',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Save meal',exact:true}).click();
+ await reveal(page.getByRole('button',{name:'+ Glass',exact:true,includeHidden:true}));await page.getByRole('button',{name:'+ Glass',exact:true}).click();
+ await reveal(page.locator('#foodNotes'));await page.locator('#foodNotes').fill('Felt energized');
  await page.getByRole('button',{name:'Save notes',exact:true}).click();
  await page.reload();await nav('Nutrition');
- await expect(page.getByText('Eggs and toast',{exact:true})).toBeVisible();
+ await reveal(page.getByText('Eggs and toast',{exact:true}).first());await expect(page.getByText('Eggs and toast',{exact:true})).toBeVisible();
  await expect(page.locator('#foodNotes')).toHaveValue('Felt energized');
- await page.getByRole('button',{name:'Log again',exact:true}).click();
+ await reveal(page.getByRole('button',{name:'Log again',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Log again',exact:true}).click();
  const before=await state();
  expect(Object.values(before.food.days)[0].meals).toHaveLength(2);
  expect(Object.values(before.food.days)[0].water).toBe(1);
- await nav('Settings');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export backup'}).click();const file=await (await download).path();
- await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);
+ await nav('Settings');await openPanel(page,'Your data');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export backup'}).click();const file=await (await download).path();
+ await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');await openPanel(page,'Your data');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);
  await expect.poll(async()=> (await state())?.food).toEqual(before.food);
  expect((await state()).weekPlans).toEqual(before.weekPlans);
  await nav('Nutrition');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
@@ -168,6 +170,8 @@ test('glute library and training programs produce valid editable circuits',async
  expect(result.glutes).toBe(12);expect(result.valid).toBe(true);expect(result.rounds).toBe(2);expect(result.first).toBe(1);expect(result.perSide).toContain('per side');
  await page.locator('#nav').getByRole('button',{name:'Workouts',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Training programs',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Load workout',exact:true}).first().click();
+ await reveal(page.getByRole('button',{name:'Load workout',exact:true,includeHidden:true}).first());await page.getByRole('button',{name:'Load workout',exact:true}).first().click();
  await expect(page.locator('#routineName')).toHaveValue('Gentle glutes · Week 1');
 });
+
+test('workout panels collapse and preserve state',async({page})=>{await page.goto(url);await page.locator('#nav').getByRole('button',{name:'Workouts',exact:true}).click();const panels=page.locator('details.compact-panel');await expect(panels).toHaveCount(4);await expect(page.locator('details.compact-panel[open]')).toHaveCount(0);await openPanel(page,'Build a circuit');await expect(page.getByRole('button',{name:'Glutes',exact:true})).toBeVisible();await page.getByRole('button',{name:'Glutes',exact:true}).click();await expect(page.getByRole('button',{name:'Glutes',exact:true})).toBeVisible();});
