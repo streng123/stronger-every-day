@@ -22,7 +22,7 @@ test('measurement lifecycle and backup',async({page})=>{
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Delete',exact:true}).first().click();expect((await state()).measurements).toHaveLength(2);
  await page.reload();await nav('Progress');expect((await state()).measurements).toHaveLength(2);
  await nav('Settings');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export backup'}).click();const file=await (await download).path();
- const before=await state();page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);await expect.poll(state).toEqual(before);
+ const before=await state();await page.evaluate(()=>localStorage.removeItem('stronger-test-v1'));await page.reload();await nav('Settings');page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles(file);await expect.poll(async()=>{const s=await state();return s?{...s,readiness:s.readiness??null}:null}).toEqual({...before,readiness:before.readiness??null});
  await nav('Workouts');await nav('Library');await nav('History');await nav('Progress');expect(errors).toEqual([]);
 });
 
