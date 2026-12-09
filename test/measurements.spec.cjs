@@ -70,3 +70,21 @@ test('mobile workout controls and history persistence',async({page})=>{
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(errors).toEqual([]);
 });
+
+test('expanded library respects equipment and difficulty',async({page})=>{
+ await page.goto(url);
+ const result=await page.evaluate(()=>{
+ const checks=[];
+ for(const level of ['Gentle','Beginner','Intermediate'])for(const eq of ['Either','Bodyweight','Home','Mat','Free weights','Gym']){
+ diff=level;equipment=eq;
+ for(const a of Object.keys(library))for(const e of pool(a)){
+ checks.push(['Gentle','Beginner','Intermediate'].indexOf(exerciseLevel(e))<=['Gentle','Beginner','Intermediate'].indexOf(level));
+ if(eq==='Bodyweight')checks.push(exerciseEquipment(e)==='Bodyweight');
+ if(eq!=='Gym')checks.push(exerciseEquipment(e)!=='Gym equipment');
+ }
+ }
+ diff='Beginner';equipment='Gym';
+ return {valid:checks.every(Boolean),gym:pool('Gym').length,count:allExercises().length};
+ });
+ expect(result.valid).toBe(true);expect(result.gym).toBe(4);expect(result.count).toBeGreaterThan(35);
+});
