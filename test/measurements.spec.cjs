@@ -33,13 +33,8 @@ test('offline coach recommendations and safety',async({page})=>{
  await page.goto(url);
  await openPanel(page,'Your personal coach');await page.getByRole('button',{name:'Open coach',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your coach',exact:true})).toBeVisible();
- await reveal(page.getByRole('button',{name:'Weekly plan',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Weekly plan',exact:true}).click();
- await expect(page.locator('#coachAnswer')).toContainText('3 flexible movement days');
- await page.getByRole('button',{name:'Exercise substitutions',exact:true}).click();
- await expect(page.locator('#coachAnswer')).toContainText('wall push-ups');
- await page.locator('#coachInput').fill('I have chest pain');
- await page.getByRole('button',{name:'Ask coach',exact:true}).click();
- await expect(page.locator('#coachAnswer')).toContainText('urgent medical care');
+ await expect(page.getByRole('heading',{name:'Ask the coach'})).toHaveCount(0);
+ await expect(page.getByRole('progressbar',{name:'Coach weekly goal'})).toBeVisible();
  await reveal(page.getByRole('button',{name:'Update readiness',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Update readiness',exact:true}).click();
  await page.getByRole('button',{name:'A little sore',exact:true}).click();
  await openPanel(page,'Your personal coach');await page.getByRole('button',{name:'Open coach',exact:true}).click();
@@ -179,3 +174,5 @@ test('workout panels collapse and preserve state',async({page})=>{await page.got
 test('activity dashboard counts completed days and filters logged minutes',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto(url);const stats=await page.evaluate(()=>{const d=n=>new Date(Date.now()-n*86400000).toISOString();data.history=[{date:d(0),status:'Completed',mins:10},{date:d(0),status:'Completed',mins:5},{date:d(1),status:'Partial',mins:3},{date:d(40),status:'Completed',mins:20}];return [activityStats(7),activityStats(0)].map(({rows,...x})=>x)});expect(stats).toEqual([{sessions:3,completed:2,days:1,minutes:18},{sessions:4,completed:3,days:2,minutes:38}]);await page.locator('#nav').getByRole('button',{name:'Progress',exact:true}).click();await expect(page.locator('.activity-grid')).toBeVisible();await page.getByRole('button',{name:'Activity All time',exact:true}).click();await expect(page.locator('.activity-grid')).toContainText('38');await openPanel(page,'Activity trend');await expect(page.getByRole('img',{name:'Workout minutes trend'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);});
 
 test('enhanced coach prioritizes recovery and counts weekly active days',async({page})=>{await page.goto(url);const result=await page.evaluate(()=>{data.history=[];data.readiness=null;mood='good';const initial=coachPlan();data.history=[{date:new Date().toISOString(),status:'Completed',mins:10,routineIndex:0},{date:new Date().toISOString(),status:'Completed',mins:5,routineIndex:0}];const today=coachPlan();mood='sore';const recovery=coachPlan();return {initial,today,recovery}});expect(result.initial.i).toBe(0);expect(result.today.i).toBe(1);expect(result.today.days).toBe(1);expect(result.recovery.i).toBe(1);expect(result.recovery.reason).toContain('Rest is a valid choice');await page.evaluate(()=>go('Coach'));await expect(page.getByRole('heading',{name:'Today’s recommendation'})).toBeVisible();await expect(page.getByRole('progressbar',{name:'Coach weekly goal'})).toBeVisible();});
+
+test('library groups every exercise by difficulty and sorts by equipment',async({page})=>{await page.goto(url);const valid=await page.evaluate(()=>Object.values(library).every(items=>{let levels=['Gentle','Beginner','Intermediate'],order=['Bodyweight','Mat','Free weights','Gym equipment'];let groups=levels.map(l=>librarySorted(items,l));return groups.flat().length===items.length&&groups.every(g=>g.every((e,i)=>!i||order.indexOf(exerciseEquipment(g[i-1]))<=order.indexOf(exerciseEquipment(e))))}));expect(valid).toBe(true);await page.evaluate(()=>go('Library'));await openPanel(page,'Glutes');await expect(page.getByText(/^Gentle · /).last()).toBeVisible();});
