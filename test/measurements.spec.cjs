@@ -46,3 +46,27 @@ test('offline coach recommendations and safety',async({page})=>{
  await expect(page.getByText('Mobility & recovery',{exact:true}).first()).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+test('mobile workout controls and history persistence',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url);
+ await page.getByRole('button',{name:'Start workout',exact:true}).click();
+ const controls=page.locator('.session-controls');
+ await expect(controls).toBeVisible();
+ const before=await controls.boundingBox();
+ await page.getByRole('button',{name:'Exercise complete / rest',exact:true}).click();
+ await page.getByRole('button',{name:'Next exercise / skip rest',exact:true}).click();
+ const after=await controls.boundingBox();
+ expect(Math.abs(before.y-after.y)).toBeLessThanOrEqual(4);
+ await page.locator('#effort').selectOption('Comfortable');
+ await page.getByRole('button',{name:'Save and finish early',exact:true}).click();
+ const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stronger-test-v1')));
+ await expect.poll(async()=> (await state()).history.length).toBe(1);
+ expect((await state()).history[0].effort).toBe('Comfortable');
+ expect((await state()).history[0].status).toBe('Partial');
+ await page.reload();
+ expect((await state()).history).toHaveLength(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+});
