@@ -9,7 +9,7 @@ test('measurement lifecycle and backup',async({page})=>{
  await page.goto(url);
  const nav=n=>page.locator('#nav').getByRole('button',{name:n,exact:true}).click();
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stronger-test-v1')));
- const date=n=>{let d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
+ const date=n=>{let d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const add=async(n,w,wa)=>{await reveal(page.locator('#bodyDate'));await page.locator('#bodyDate').fill(date(n));await page.locator('#body_weight').fill(String(w));if(wa)await page.locator('#body_waist').fill(String(wa));await page.getByRole('button',{name:'Save measurement',exact:true}).click()};
  await nav('Progress');await expect(page.getByRole('heading',{name:'Body measurements',exact:true})).toBeVisible();
  await add(0,173);expect((await state()).measurements[0]).toEqual({date:date(0),weight:173});

@@ -18,4 +18,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test test/measurements.spec.cjs --workers=1
+      - run: npx playwright test test/measurements.spec.cjs test/updates.spec.cjs --workers=1
