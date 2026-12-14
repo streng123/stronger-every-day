@@ -112,7 +112,7 @@ test('food diary persists and restores with weekly plan',async({page})=>{
  await reveal(page.locator('#foodNotes'));await page.locator('#foodNotes').fill('Felt energized');
  await page.getByRole('button',{name:'Save notes',exact:true}).click();
  await page.reload();await nav('Nutrition');
- await reveal(page.getByText('Eggs and toast',{exact:true}).first());await expect(page.getByText('Eggs and toast',{exact:true})).toBeVisible();
+ await reveal(page.getByText('Eggs and toast',{exact:true}).first());await expect(page.getByText('Eggs and toast',{exact:true}).first()).toBeVisible();
  await expect(page.locator('#foodNotes')).toHaveValue('Felt energized');
  await reveal(page.getByRole('button',{name:'Log again',exact:true,includeHidden:true}));await page.getByRole('button',{name:'Log again',exact:true}).click();
  const before=await state();
