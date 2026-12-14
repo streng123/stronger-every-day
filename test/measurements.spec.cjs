@@ -186,3 +186,17 @@ test('narrow navigation and canceled backup restore',async({page})=>{await page.
 test('outside workout text is saved with regular history and milestones',async({page})=>{await page.goto(url);await page.evaluate(()=>go('Workouts'));await openPanel(page,'Log a workout');await page.locator('#outsideText').fill('Walked for 30 minutes');await page.getByRole('button',{name:'Save workout',exact:true}).click();await openPanel(page,'Outside workout');await expect(page.getByText('Walked for 30 minutes',{exact:true})).toBeVisible();let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('stronger-test-v1')).history);expect(saved).toHaveLength(1);expect(saved[0]).toMatchObject({manual:true,notes:'Walked for 30 minutes',status:'Completed',mins:0});expect(await page.evaluate(()=>milestoneStats().sessions)).toBe(1);await page.reload();await page.evaluate(()=>go('History'));await openPanel(page,'Outside workout');await expect(page.getByText('Walked for 30 minutes',{exact:true})).toBeVisible();});
 
 test('food diary preserves multiline meals and saved meals',async({page})=>{await page.goto(url);await page.evaluate(()=>go('Nutrition'));const meal='tacos\nsalsa\npizza';await page.locator('#foodText').fill(meal);await page.getByRole('button',{name:'Save entry',exact:true}).click();await reveal(page.locator('.meal-text').first());await expect(page.locator('.meal-text').first()).toHaveCSS('white-space','pre-wrap');expect(await page.locator('.meal-text').first().textContent()).toBe(meal);await page.getByRole('button',{name:'Save meal',exact:true}).click();await page.reload();await page.evaluate(()=>go('Nutrition'));await openPanel(page,'Saved meals');await expect(page.locator('.meal-text').last()).toHaveCSS('white-space','pre-wrap');expect(await page.locator('.meal-text').last().textContent()).toBe(meal);});
+
+test('food diary export filters dates and preserves multiline text safely',async({page})=>{
+ await page.goto(url);
+ const result=await page.evaluate(()=>{
+  foodStore().days={'2026-01-01':{meals:[{type:'Breakfast',text:'old',photo:''}],water:1,notes:''},'2026-02-01':{meals:[{type:'Lunch',text:'tacos\nsalsa\npizza',photo:''}],water:3,notes:'=1+1'},'2026-02-02':{meals:[],water:0,notes:''}};
+  const rows=foodExportRows('custom','2026-02-01','2026-02-28');
+  return {dates:rows.map(r=>r[0]),csv:foodExportCSVText(rows),report:foodExportReport(rows,false),all:foodExportRows('all').length};
+ });
+ expect(result.dates).toEqual(['2026-02-01']);expect(result.all).toBe(2);
+ expect(result.csv).toContain('"tacos\nsalsa\npizza"');expect(result.csv).toContain('"\'=1+1"');
+ expect(result.report).toContain('tacos\nsalsa\npizza');expect(result.report).not.toContain('2026-01-01');
+ await page.evaluate(()=>go('Nutrition'));await openPanel(page,'Export food diary');
+ await page.locator('#diaryRange').selectOption('custom');await expect(page.locator('#diaryFrom')).toBeVisible();
+});
